@@ -184,6 +184,12 @@ def _build_train_parser() -> argparse.ArgumentParser:
         help="K-mer counting backend ('auto', 'jellyfish', or 'python'). Default: 'auto'."
     )
     parser.add_argument(
+        "--input-format",
+        choices=["auto", "reads", "jellyfish"],
+        default="auto",
+        help="Input data format: raw reads or precomputed Jellyfish counts (default: auto-detect by extension)."
+    )
+    parser.add_argument(
         "--threads",
         type=int,
         default=1,
@@ -221,7 +227,8 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         fasta_reference=args.fasta_ref,
         backend=args.backend,
         hash_size=args.hash_size,
-        threads=args.threads
+        threads=args.threads,
+        input_format=args.input_format
     )
     print(f"Vocabulary created with {len(kmer_to_idx)} unique {args.k_size}-mers.")
 
@@ -234,7 +241,8 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         fasta_reference=args.fasta_ref,
         backend=args.backend,
         hash_size=args.hash_size,
-        threads=args.threads
+        threads=args.threads,
+        input_format=args.input_format
     )
 
     batch_size = min(4, len(filepaths))
@@ -303,6 +311,12 @@ def _build_classify_parser() -> argparse.ArgumentParser:
         help="K-mer counting backend ('auto', 'jellyfish', or 'python'). Default: 'auto'."
     )
     parser.add_argument(
+        "--input-format",
+        choices=["auto", "reads", "jellyfish"],
+        default="auto",
+        help="Input data format: raw reads or precomputed Jellyfish counts (default: auto-detect by extension)."
+    )
+    parser.add_argument(
         "--threads",
         type=int,
         default=1,
@@ -334,7 +348,8 @@ def classify_cli(args_list: Optional[List[str]] = None) -> None:
         fasta_reference=args.fasta_ref,
         backend=args.backend,
         hash_size=args.hash_size,
-        threads=args.threads
+        threads=args.threads,
+        input_format=args.input_format
     )
 
     dataloader = DataLoader(dataset, batch_size=1, shuffle=False)

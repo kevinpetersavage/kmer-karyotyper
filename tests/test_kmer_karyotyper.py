@@ -201,6 +201,34 @@ def test_count_kmers_backends(sample_fastq_files, sample_sam_file):
     assert len(c_sam_jf) > 0
 
 
+def test_count_kmers_from_jellyfish_dump(tmp_path):
+    dump_path = tmp_path / "sample.counts"
+    dump_path.write_text("ACGTA 12\nTGCAT 4\n", encoding="utf-8")
+
+    assert count_kmers(str(dump_path), k=5) == {"ACGTA": 12, "TGCAT": 4}
+    assert count_kmers(str(dump_path), k=5, input_format="jellyfish") == {
+        "ACGTA": 12,
+        "TGCAT": 4,
+    }
+
+    vocab = build_kmer_vocabulary([str(dump_path)], k=5)
+    dataset = KmerKaryotypeDataset([str(dump_path)], labels=None, kmer_to_idx=vocab, k=5)
+    features, sample_path = dataset[0]
+    assert features.sum().item() == 16
+    assert sample_path == str(dump_path)
+
+    with pytest.raises(ValueError, match="--max-reads"):
+        count_kmers(str(dump_path), k=5, max_reads=10)
+
+
+def test_count_kmers_from_jellyfish_dump_validates_rows(tmp_path):
+    dump_path = tmp_path / "sample.dump"
+    dump_path.write_text("ACGTA not-a-count\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="count must be an integer"):
+        count_kmers(str(dump_path), k=5)
+
+
 def test_large_vocab_jellyfish(sample_fastq_files):
     fq1, fq2 = sample_fastq_files
     vocab = build_kmer_vocabulary([fq1, fq2], k=5, max_vocab_size=10000, backend="jellyfish")

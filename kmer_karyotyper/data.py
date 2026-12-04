@@ -171,6 +171,67 @@ def get_kmers_from_sequence(sequence: str, k: int) -> List[str]:
     return [seq[i : i + k] for i in range(len(seq) - k + 1)]
 
 
+def _is_jellyfish_input(path: str, input_format: str) -> bool:
+    if input_format == "jellyfish":
+        return True
+    if input_format == "reads":
+        return False
+
+    lower = path.lower()
+    return lower.endswith((".jf", ".jellyfish", ".dump", ".counts", ".tsv", ".txt"))
+
+
+def _read_jellyfish_counts(path: str, k: int) -> Dict[str, int]:
+    """Read a Jellyfish database or `jellyfish dump -c` text output."""
+    if path.lower().endswith((".jf", ".jellyfish")):
+        import dna_jellyfish
+
+        reader = dna_jellyfish.ReadMerFile(path)
+        try:
+            counts = {}
+            for mer, count in reader:
+                kmer = str(mer).upper()
+                if len(kmer) != k or any(base not in "ACGT" for base in kmer):
+                    raise ValueError(
+                        f"Jellyfish database {path} contains a k-mer with unexpected length or bases; expected A/C/G/T k-mers of length {k}."
+                    )
+                counts[kmer] = int(count)
+            return counts
+        finally:
+            del reader
+
+    import collections
+
+    counts = collections.Counter()
+    with open(path, "rt") as count_file:
+        for line_number, line in enumerate(count_file, start=1):
+            fields = line.split()
+            if not fields:
+                continue
+            if len(fields) != 2:
+                raise ValueError(
+                    f"Invalid Jellyfish dump at {path}:{line_number}: expected a k-mer and count."
+                )
+            kmer, count_text = fields
+            kmer = kmer.upper()
+            if len(kmer) != k or any(base not in "ACGT" for base in kmer):
+                raise ValueError(
+                    f"Invalid Jellyfish dump at {path}:{line_number}: expected an A/C/G/T k-mer of length {k}."
+                )
+            try:
+                count = int(count_text)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid Jellyfish dump at {path}:{line_number}: count must be an integer."
+                ) from exc
+            if count < 0:
+                raise ValueError(
+                    f"Invalid Jellyfish dump at {path}:{line_number}: count must not be negative."
+                )
+            counts[kmer] += count
+    return dict(counts)
+
+
 def count_kmers(
     source: str,
     k: int,
@@ -180,10 +241,11 @@ def count_kmers(
     canonical: bool = False,
     max_reads: Optional[int] = None,
     fasta_reference: Optional[str] = None,
-    cache_dir: Optional[str] = None
+    cache_dir: Optional[str] = None,
+    input_format: str = "auto"
 ) -> Dict[str, int]:
     """
-    Count k-mers in a sequence file or URL using Jellyfish (fast) or Python fallback.
+    Count k-mers in a sequence file or URL, or load precomputed Jellyfish counts.
 
     Args:
         source: File path, URL, or 1000G sample identifier.
@@ -195,10 +257,19 @@ def count_kmers(
         max_reads: Optional limit on number of reads to count.
         fasta_reference: FASTA reference file if required for CRAM.
         cache_dir: Directory to cache downloaded URLs.
+        input_format: 'auto', 'reads', or precomputed 'jellyfish' counts.
 
     Returns:
         Dict mapping k-mer strings to their occurrence counts.
     """
+    if input_format not in ("auto", "reads", "jellyfish"):
+        raise ValueError("input_format must be 'auto', 'reads', or 'jellyfish'.")
+    local_path = _resolve_local_path(source, cache_dir=cache_dir)
+    if _is_jellyfish_input(local_path, input_format):
+        if max_reads is not None:
+            raise ValueError("--max-reads cannot be used with precomputed Jellyfish counts.")
+        return _read_jellyfish_counts(local_path, k)
+
     use_jellyfish = False
     if backend == "jellyfish":
         use_jellyfish = True
@@ -216,7 +287,6 @@ def count_kmers(
     if not jf_bin:
         raise RuntimeError("Jellyfish backend requested but 'jellyfish' executable was not found.")
 
-    local_path = _resolve_local_path(source, cache_dir=cache_dir)
     lower = local_path.lower()
     is_direct_fastq = lower.endswith((".fastq", ".fq")) and max_reads is None
     is_gz_fastq = lower.endswith((".fastq.gz", ".fq.gz")) and max_reads is None

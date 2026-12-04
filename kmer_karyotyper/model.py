@@ -27,7 +27,8 @@ class KmerKaryotypeDataset(Dataset):
         fasta_reference: Optional[str] = None,
         backend: str = "auto",
         hash_size: str = "10M",
-        threads: int = 1
+        threads: int = 1,
+        input_format: str = "auto"
     ):
         self.filepaths = filepaths
         self.labels = labels
@@ -39,6 +40,7 @@ class KmerKaryotypeDataset(Dataset):
         self.backend = backend
         self.hash_size = hash_size
         self.threads = threads
+        self.input_format = input_format
 
     def __len__(self) -> int:
         return len(self.filepaths)
@@ -51,7 +53,8 @@ class KmerKaryotypeDataset(Dataset):
             hash_size=self.hash_size,
             threads=self.threads,
             max_reads=self.max_reads_per_sample,
-            fasta_reference=self.fasta_reference
+            fasta_reference=self.fasta_reference,
+            input_format=self.input_format
         )
 
         feature_vector = torch.zeros(self.vocab_size, dtype=torch.float32)
@@ -105,7 +108,8 @@ def build_kmer_vocabulary(
     fasta_reference: Optional[str] = None,
     backend: str = "auto",
     hash_size: str = "10M",
-    threads: int = 1
+    threads: int = 1,
+    input_format: str = "auto"
 ) -> Dict[str, int]:
     """
     Build a k-mer vocabulary mapping (kmer -> idx) from a list of sample files/URLs.
@@ -121,7 +125,8 @@ def build_kmer_vocabulary(
             hash_size=hash_size,
             threads=threads,
             max_reads=max_reads_per_sample,
-            fasta_reference=fasta_reference
+            fasta_reference=fasta_reference,
+            input_format=input_format
         )
         all_kmer_counts.update(sample_counts)
 
