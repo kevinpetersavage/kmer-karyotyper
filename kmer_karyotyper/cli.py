@@ -177,29 +177,10 @@ def _build_train_parser() -> argparse.ArgumentParser:
         help="Optional FASTA reference for CRAM files."
     )
     parser.add_argument(
-        "--backend",
-        type=str,
-        choices=["auto", "jellyfish", "python"],
-        default="auto",
-        help="K-mer counting backend ('auto', 'jellyfish', or 'python'). Default: 'auto'."
-    )
-    parser.add_argument(
         "--input-format",
         choices=["auto", "reads", "jellyfish"],
         default="auto",
         help="Input data format: raw reads or precomputed Jellyfish counts (default: auto-detect by extension)."
-    )
-    parser.add_argument(
-        "--threads",
-        type=int,
-        default=1,
-        help="Number of threads for k-mer counting (default: 1)."
-    )
-    parser.add_argument(
-        "--hash-size",
-        type=str,
-        default="10M",
-        help="Initial hash size for Jellyfish (default: 10M)."
     )
     return parser
 
@@ -225,9 +206,6 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         max_vocab_size=args.max_vocab,
         max_reads_per_sample=args.max_reads,
         fasta_reference=args.fasta_ref,
-        backend=args.backend,
-        hash_size=args.hash_size,
-        threads=args.threads,
         input_format=args.input_format
     )
     print(f"Vocabulary created with {len(kmer_to_idx)} unique {args.k_size}-mers.")
@@ -239,9 +217,6 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         k=args.k_size,
         max_reads_per_sample=args.max_reads,
         fasta_reference=args.fasta_ref,
-        backend=args.backend,
-        hash_size=args.hash_size,
-        threads=args.threads,
         input_format=args.input_format
     )
 
@@ -304,29 +279,10 @@ def _build_classify_parser() -> argparse.ArgumentParser:
         help="Optional FASTA reference for CRAM files."
     )
     parser.add_argument(
-        "--backend",
-        type=str,
-        choices=["auto", "jellyfish", "python"],
-        default="auto",
-        help="K-mer counting backend ('auto', 'jellyfish', or 'python'). Default: 'auto'."
-    )
-    parser.add_argument(
         "--input-format",
         choices=["auto", "reads", "jellyfish"],
         default="auto",
         help="Input data format: raw reads or precomputed Jellyfish counts (default: auto-detect by extension)."
-    )
-    parser.add_argument(
-        "--threads",
-        type=int,
-        default=1,
-        help="Number of threads for k-mer counting (default: 1)."
-    )
-    parser.add_argument(
-        "--hash-size",
-        type=str,
-        default="10M",
-        help="Initial hash size for Jellyfish (default: 10M)."
     )
     return parser
 
@@ -346,9 +302,6 @@ def classify_cli(args_list: Optional[List[str]] = None) -> None:
         k=k_size,
         max_reads_per_sample=args.max_reads,
         fasta_reference=args.fasta_ref,
-        backend=args.backend,
-        hash_size=args.hash_size,
-        threads=args.threads,
         input_format=args.input_format
     )
 

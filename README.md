@@ -53,10 +53,7 @@ poetry run kmer-train \
 - `--lr`: Learning rate (default: `0.005`).
 - `--max-reads`: Optional limit on reads parsed per sample for faster processing.
 - `--fasta-ref`: Optional FASTA reference file if required for CRAM decompression.
-- `--backend`: K-mer counting backend: `auto`, `jellyfish`, or `python` (default: `auto`). Uses fast Jellyfish counter when available.
-- `--input-format`: Input format: `auto`, `reads`, or `jellyfish` (default: `auto`). Precomputed Jellyfish databases (`.jf`) and `jellyfish dump -c` text files (`.dump`, `.counts`, `.tsv`, or `.txt`) are detected automatically; use `jellyfish` for other filenames.
-- `--threads`: Number of threads for Jellyfish k-mer counting (default: `1`).
-- `--hash-size`: Initial hash size for Jellyfish (default: `10M`).
+- `--input-format`: Input format: `auto`, `reads`, or `jellyfish` (default: `auto`). Precomputed Jellyfish dump text files (`.dump`, `.counts`, `.tsv`, or `.txt`) are detected automatically; use `jellyfish` for other filenames.
 
 ---
 
@@ -80,21 +77,18 @@ Precomputed Jellyfish counts can be used instead of read files for both training
 
 ```bash
 jellyfish count -m 31 -s 10M -o sample.jf sample.fastq
-jellyfish dump -c sample.jf > sample.counts
+jellyfish dump -c -t sample.jf > sample.counts
 poetry run kmer-classify --model model.pt --samples sample.counts
 ```
 
-Binary Jellyfish databases (`.jf`) and the two-column text output from `jellyfish dump -c` are supported. Add `--input-format jellyfish` when a dump uses a filename extension that is not auto-detected. Precomputed counts already represent the full sample, so `--max-reads` cannot be used with them.
+The two-column text output from `jellyfish dump` is supported; binary `.jf` databases are not read directly. Generate the text dump in an environment with Jellyfish installed, then use the dump file in this tool. No Jellyfish library or executable is needed at runtime to read the dump. Add `--input-format jellyfish` when a dump uses a filename extension that is not auto-detected. Precomputed counts already represent the full sample, so `--max-reads` cannot be used with them.
 
 #### Classification Options
 - `--model`: Path to trained PyTorch model checkpoint (`.pt`).
 - `--samples`: One or more sample paths, URLs, or 1000 Genomes IDs to classify.
 - `--max-reads`: Optional limit on reads parsed per sample.
 - `--fasta-ref`: Optional FASTA reference file for CRAM files.
-- `--backend`: K-mer counting backend: `auto`, `jellyfish`, or `python` (default: `auto`).
 - `--input-format`: Input format: `auto`, `reads`, or `jellyfish` (default: `auto`).
-- `--threads`: Number of threads for Jellyfish k-mer counting (default: `1`).
-- `--hash-size`: Initial hash size for Jellyfish (default: `10M`).
 
 ---
 

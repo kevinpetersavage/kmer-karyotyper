@@ -14,7 +14,7 @@ from kmer_karyotyper.data import count_kmers, get_kmers_from_sequence, read_sequ
 class KmerKaryotypeDataset(Dataset):
     """
     Dataset that converts reads from FASTQ/CRAM files or URLs into k-mer count feature vectors.
-    Supports fast k-mer counting using Jellyfish or Python fallback.
+    Supports k-mer counting from reads or precomputed Jellyfish text dumps.
     """
 
     def __init__(
@@ -25,9 +25,6 @@ class KmerKaryotypeDataset(Dataset):
         k: int,
         max_reads_per_sample: Optional[int] = None,
         fasta_reference: Optional[str] = None,
-        backend: str = "auto",
-        hash_size: str = "10M",
-        threads: int = 1,
         input_format: str = "auto"
     ):
         self.filepaths = filepaths
@@ -37,9 +34,6 @@ class KmerKaryotypeDataset(Dataset):
         self.vocab_size = len(kmer_to_idx)
         self.max_reads_per_sample = max_reads_per_sample
         self.fasta_reference = fasta_reference
-        self.backend = backend
-        self.hash_size = hash_size
-        self.threads = threads
         self.input_format = input_format
 
     def __len__(self) -> int:
@@ -49,9 +43,6 @@ class KmerKaryotypeDataset(Dataset):
         counts = count_kmers(
             filepath,
             k=self.k,
-            backend=self.backend,
-            hash_size=self.hash_size,
-            threads=self.threads,
             max_reads=self.max_reads_per_sample,
             fasta_reference=self.fasta_reference,
             input_format=self.input_format
@@ -106,24 +97,18 @@ def build_kmer_vocabulary(
     max_vocab_size: Optional[int] = 1000,
     max_reads_per_sample: Optional[int] = None,
     fasta_reference: Optional[str] = None,
-    backend: str = "auto",
-    hash_size: str = "10M",
-    threads: int = 1,
     input_format: str = "auto"
 ) -> Dict[str, int]:
     """
     Build a k-mer vocabulary mapping (kmer -> idx) from a list of sample files/URLs.
     Optionally select top max_vocab_size most common k-mers across all samples.
-    Uses fast Jellyfish k-mer counter when available.
+    Reads raw sequences in Python or loads precomputed Jellyfish text dumps.
     """
     all_kmer_counts = collections.Counter()
     for filepath in filepaths:
         sample_counts = count_kmers(
             filepath,
             k=k,
-            backend=backend,
-            hash_size=hash_size,
-            threads=threads,
             max_reads=max_reads_per_sample,
             fasta_reference=fasta_reference,
             input_format=input_format
