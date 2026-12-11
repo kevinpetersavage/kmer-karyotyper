@@ -206,7 +206,8 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         max_vocab_size=args.max_vocab,
         max_reads_per_sample=args.max_reads,
         fasta_reference=args.fasta_ref,
-        input_format=args.input_format
+        input_format=args.input_format,
+        labels=labels
     )
     print(f"Vocabulary created with {len(kmer_to_idx)} unique {args.k_size}-mers.")
 

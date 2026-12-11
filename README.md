@@ -48,7 +48,7 @@ poetry run kmer-train \
 - `--samples`: One or more sample sources with labels, e.g. `path/to/file.fastq:XX` or `HG00096:0`.
 - `--output-model`: Output path for saved model checkpoint (default: `kmer_karyotype_model.pt`).
 - `--k-size`: Size $k$ of k-mers to extract (default: `31`).
-- `--max-vocab`: Maximum number of unique k-mer features to use (default: `1000`).
+- `--max-vocab`: Maximum number of unique k-mer features to use (default: `1000`). Training ranks k-mers by class discrimination after per-sample count normalization, rather than only by global abundance.
 - `--epochs`: Number of training epochs (default: `30`).
 - `--lr`: Learning rate (default: `0.005`).
 - `--max-reads`: Optional limit on reads parsed per sample for faster processing.

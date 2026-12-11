@@ -207,6 +207,34 @@ def test_count_kmers_from_jellyfish_dump(tmp_path):
         count_kmers(str(dump_path), k=5, max_reads=10)
 
 
+def test_vocabulary_prefers_label_discriminative_kmers(tmp_path):
+    dumps = []
+    contents = [
+        "AAAAA 100\nCCCCC 1\n",
+        "AAAAA 90\nCCCCC 2\n",
+        "CCCCC 100\nAAAAA 1\n",
+        "CCCCC 90\nAAAAA 2\n",
+    ]
+    for index, content in enumerate(contents):
+        dump_path = tmp_path / f"sample_{index}.counts"
+        dump_path.write_text(content, encoding="utf-8")
+        dumps.append(str(dump_path))
+
+    vocab = build_kmer_vocabulary(
+        dumps,
+        k=5,
+        max_vocab_size=1,
+        input_format="jellyfish",
+        labels=[0, 0, 1, 1],
+    )
+
+    assert len(vocab) == 1
+    assert next(iter(vocab)) in ("AAAAA", "CCCCC")
+
+    with pytest.raises(ValueError, match="one label for each sample"):
+        build_kmer_vocabulary(dumps, k=5, labels=[0, 1])
+
+
 def test_count_kmers_from_jellyfish_dump_validates_rows(tmp_path):
     dump_path = tmp_path / "sample.dump"
     dump_path.write_text("ACGTA not-a-count\n", encoding="utf-8")

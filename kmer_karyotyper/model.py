@@ -2,7 +2,6 @@
 PyTorch dataset, classifier model architecture, and serialization routines.
 """
 
-import collections
 from typing import Dict, List, Optional, Tuple, Union
 import torch
 import torch.nn as nn
@@ -97,30 +96,84 @@ def build_kmer_vocabulary(
     max_vocab_size: Optional[int] = 1000,
     max_reads_per_sample: Optional[int] = None,
     fasta_reference: Optional[str] = None,
-    input_format: str = "auto"
+    input_format: str = "auto",
+    labels: Optional[List[int]] = None
 ) -> Dict[str, int]:
     """
     Build a k-mer vocabulary mapping (kmer -> idx) from a list of sample files/URLs.
-    Optionally select top max_vocab_size most common k-mers across all samples.
+    Optionally select the top max_vocab_size k-mers with the strongest class signal.
+    K-mer counts are normalized per sample before ranking to reduce sample-depth bias.
     Reads raw sequences in Python or loads precomputed Jellyfish text dumps.
     """
-    all_kmer_counts = collections.Counter()
+    if labels is not None and len(labels) != len(filepaths):
+        raise ValueError("labels must contain one label for each sample")
+
+    sample_counts = []
+    all_kmers = set()
     for filepath in filepaths:
-        sample_counts = count_kmers(
+        counts = count_kmers(
             filepath,
             k=k,
             max_reads=max_reads_per_sample,
             fasta_reference=fasta_reference,
             input_format=input_format
         )
-        all_kmer_counts.update(sample_counts)
+        sample_counts.append(counts)
+        all_kmers.update(counts.keys())
 
-    if max_vocab_size and len(all_kmer_counts) > max_vocab_size:
-        most_common = [kmer for kmer, _ in all_kmer_counts.most_common(max_vocab_size)]
+    if not all_kmers:
+        return {}
+
+    # Normalize counts so one deeply sequenced sample cannot dominate the ranking.
+    normalized_counts = []
+    for counts in sample_counts:
+        total = sum(counts.values())
+        if total:
+            normalized_counts.append({kmer: count / total for kmer, count in counts.items()})
+        else:
+            normalized_counts.append({})
+
+    if labels is not None:
+        classes = sorted(set(labels))
+        class_sizes = {label: labels.count(label) for label in classes}
+        overall_mean = {
+            kmer: sum(counts.get(kmer, 0.0) for counts in normalized_counts) / len(normalized_counts)
+            for kmer in all_kmers
+        }
+
+        def discrimination_score(kmer: str) -> float:
+            values = [counts.get(kmer, 0.0) for counts in normalized_counts]
+            between_class = 0.0
+            within_class = 0.0
+            for label in classes:
+                class_values = [
+                    value for value, sample_label in zip(values, labels)
+                    if sample_label == label
+                ]
+                class_mean = sum(class_values) / len(class_values)
+                between_class += (
+                    class_sizes[label] / len(normalized_counts)
+                    * (class_mean - overall_mean[kmer]) ** 2
+                )
+                within_class += sum(
+                    (value - class_mean) ** 2 for value in class_values
+                )
+            within_class /= len(normalized_counts)
+            return between_class / (within_class + 1e-12)
     else:
-        most_common = sorted(list(all_kmer_counts.keys()))
+        def discrimination_score(kmer: str) -> float:
+            values = [counts.get(kmer, 0.0) for counts in normalized_counts]
+            mean = sum(values) / len(values)
+            return sum((value - mean) ** 2 for value in values) / len(values)
 
-    return {kmer: idx for idx, kmer in enumerate(most_common)}
+    if max_vocab_size is not None and max_vocab_size >= 0:
+        limit = min(max_vocab_size, len(all_kmers))
+        ranked = sorted(all_kmers, key=lambda kmer: (-discrimination_score(kmer), kmer))
+        selected = ranked[:limit]
+    else:
+        selected = sorted(all_kmers)
+
+    return {kmer: idx for idx, kmer in enumerate(selected)}
 
 
 def save_model(
