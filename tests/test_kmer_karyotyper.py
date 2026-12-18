@@ -22,7 +22,12 @@ from kmer_karyotyper.model import (
     save_model,
     load_model
 )
-from kmer_karyotyper.cli import train_cli, classify_cli, parse_sample_arg
+from kmer_karyotyper.cli import (
+    KmerKaryotyperCLI,
+    train_cli,
+    classify_cli,
+    parse_sample_arg,
+)
 
 
 @pytest.fixture
@@ -135,6 +140,20 @@ def test_parse_sample_arg():
     path, label = parse_sample_arg("sample_pentasomy_49.fastq:XXXXY")
     assert path == "sample_pentasomy_49.fastq"
     assert label == 11
+
+    path, label = parse_sample_arg("https://example.com/sample.fastq")
+    assert path == "https://example.com/sample.fastq"
+    assert label is None
+
+    path, label = parse_sample_arg("https://example.com/sample.fastq:XX")
+    assert path == "https://example.com/sample.fastq"
+    assert label == 0
+
+
+def test_cli_class_dispatches_commands():
+    cli = KmerKaryotyperCLI()
+    assert cli.parser is not None
+    cli.run([])
 
 
 def test_cli_train_and_classify_minor_karyotypes(tmp_path, capsys):

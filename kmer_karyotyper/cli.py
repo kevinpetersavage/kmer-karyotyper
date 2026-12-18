@@ -107,6 +107,10 @@ def parse_sample_arg(sample_str: str) -> Tuple[str, Optional[Union[int, str]]]:
     Labels can be numeric, standard karyotype names ('XX', 'XY', 'X0', 'XXXXX', etc.), or custom strings.
     """
     if ":" in sample_str:
+        if "://" in sample_str:
+            _, remainder = sample_str.split("://", 1)
+            if ":" not in remainder:
+                return sample_str, None
         parts = sample_str.rsplit(":", 1)
         possible_label = parts[1].strip()
         upper_label = possible_label.upper()
@@ -196,6 +200,11 @@ def train_cli(args_list: Optional[List[str]] = None) -> None:
         src, lbl = parse_sample_arg(item)
         if lbl is None:
             raise ValueError(f"Sample '{item}' must specify a valid label (e.g. {item}:XX or {item}:0).")
+        if not isinstance(lbl, int):
+            raise ValueError(
+                f"Sample '{item}' has unsupported label '{lbl}'. "
+                "Use a karyotype name or numeric class label."
+            )
         filepaths.append(src)
         labels.append(lbl)
 
@@ -322,19 +331,39 @@ def classify_cli(args_list: Optional[List[str]] = None) -> None:
             print(f"Sample: {sample_path} | Predicted Karyotype: {pred_label} (Confidence: {confidence:.2%})")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="kmer-karyotyper CLI tool")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+class KmerKaryotyperCLI:
+    """Argument parser and command dispatcher for the k-mer karyotyper."""
 
-    subparsers.add_parser("train", help="Train a k-mer karyotype classifier")
-    subparsers.add_parser("classify", help="Classify samples with a trained model")
+    def __init__(self) -> None:
+        self.parser = argparse.ArgumentParser(description="kmer-karyotyper CLI tool")
+        subparsers = self.parser.add_subparsers(dest="command", required=True)
+        subparsers.add_parser("train", help="Train a k-mer karyotype classifier")
+        subparsers.add_parser("classify", help="Classify samples with a trained model")
 
-    if len(sys.argv) > 1 and sys.argv[1] == "train":
-        train_cli(sys.argv[2:])
-    elif len(sys.argv) > 1 and sys.argv[1] == "classify":
-        classify_cli(sys.argv[2:])
-    else:
-        parser.print_help()
+    def run(self, args_list: Optional[List[str]] = None) -> None:
+        command_args = list(args_list) if args_list is not None else sys.argv[1:]
+        if not command_args:
+            self.parser.print_help()
+            return
+
+        command = command_args[0]
+        remaining_args = command_args[1:]
+        if command == "train":
+            train_cli(remaining_args)
+        elif command == "classify":
+            classify_cli(remaining_args)
+        else:
+            self.parser.parse_args(command_args)
+
+    def train(self, args_list: Optional[List[str]] = None) -> None:
+        train_cli(args_list)
+
+    def classify(self, args_list: Optional[List[str]] = None) -> None:
+        classify_cli(args_list)
+
+
+def main(args_list: Optional[List[str]] = None) -> None:
+    KmerKaryotyperCLI().run(args_list)
 
 
 if __name__ == "__main__":
