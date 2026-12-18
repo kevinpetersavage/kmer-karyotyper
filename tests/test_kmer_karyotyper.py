@@ -24,10 +24,9 @@ from kmer_karyotyper.model import (
 )
 from kmer_karyotyper.cli import (
     KmerKaryotyperCLI,
-    train_cli,
-    classify_cli,
     parse_sample_arg,
 )
+from kmer_karyotyper.commands import train_cli, classify_cli
 
 
 @pytest.fixture
